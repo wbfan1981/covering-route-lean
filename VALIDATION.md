@@ -34,7 +34,7 @@
    non-vacuity witnesses (`thm_main_canonical_nonvacuous`,
    `thm_nonuniform_canonical_nonvacuous`).
 4. **Public-tree allowlist and text hygiene**:
-   `python3 scripts/verify-public-text.py` checks the 31-file tracked allowlist,
+   `python3 scripts/verify-public-text.py` checks the 40-file tracked allowlist,
    pinned toolchain/manifest strings, absence of `axiom`/`sorry`/`admit`
    declarations across all `.lean` files, exact declaration and `#print axioms`
    counts (404), and absence of private build paths.

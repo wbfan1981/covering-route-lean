@@ -30,11 +30,20 @@ expected = {
     "SHA256SUMS.txt",
     "VALIDATION.md",
     "docs/DEPENDENCIES.md",
+    "docs/DEPENDENCY_GRAPH.md",
     "docs/RESULTS.md",
     "docs/UPLOADING.md",
+    "docs/dependency-data.json",
+    "docs/dependency-graph.html",
+    "docs/module-dependency-graph.dot",
+    "docs/module-dependency-graph.svg",
+    "docs/paper-dependency-graph.dot",
+    "docs/paper-dependency-graph.svg",
     "lake-manifest.json",
     "lakefile.toml",
     "lean-toolchain",
+    "scripts/build_dep_graph.py",
+    "scripts/extract_deps.lean",
     "scripts/verify-public-text.py",
     "scripts/verify.sh",
 }
@@ -93,7 +102,19 @@ assert decl_count == 404, f"Expected 404 proved declarations, found {decl_count}
 
 for rel in sorted(actual):
     path = root / rel
-    if path.suffix in {".lean", ".md", ".toml", ".py", ".sh", ".yml", ".cff"} or path.name in {
+    if path.suffix in {
+        ".lean",
+        ".md",
+        ".toml",
+        ".py",
+        ".sh",
+        ".yml",
+        ".cff",
+        ".json",
+        ".html",
+        ".dot",
+        ".svg",
+    } or path.name in {
         ".gitignore",
         "LICENSE",
         "lean-toolchain",
@@ -115,4 +136,4 @@ for ln in sums_lines:
     actual_digest = hashlib.sha256((root / rel_path).read_bytes()).hexdigest()
     assert digest == actual_digest, f"SHA256 mismatch for {rel_path}: {digest} != {actual_digest}"
 
-print("PASS: 31-file allowlist, SHA-256 checksums, 404 proved declarations, 404 axiom checks, zero sorry/axiom, and no private build paths.")
+print("PASS: 40-file allowlist, SHA-256 checksums, 404 proved declarations, 404 axiom checks, zero sorry/axiom, and no private build paths.")

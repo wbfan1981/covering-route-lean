@@ -39,7 +39,7 @@ the consumer smoke check `RequestProject/Main.lean`.
 - `RequestProject/PoissonThermodynamics.lean`: concrete thermodynamic constants `muTherm`, `phiKappa`, `beta1TSP`, dyadic/subsquare grid limits (`tendsto_PhiPoisson_div_sq`, `tendsto_PhiCorridor_div_sq`, `tendsto_PhiTSP_div_sq`, `continuousOn_phiKappa`), **concrete strong multigrid limit** (`lem_strong_concrete`), **unconditional Proposition 1** (`prop_sparse_expansion_unconditional`, `prop_sparse_tendsto_zero_unconditional`, `prop_sparse_hump_unconditional`, `prop_sparse_nonmonotone_unconditional`), and **unconditional Proposition 2** (`prop_dense_unconditional`).
 - `RequestProject/UnconditionalTheorems.lean`: concrete prefix/scaling couplings, **concrete fourth-moment martingale concentration** (`single_increment_fourth_moment_le`, `binom_fourth_moment_le`), **unconditional Theorem 1** (`thm_main_unconditional`, `thm_main_canonical_nonvacuous`), **unconditional Remark 1** (`concaveOn_phiKappa`, `rem_stopcount_unconditional`), dyadic Riemann grid approximation (`exists_good_dyadic_cells`, `poissonExp_nonuniform_L1_tendsto`), and **unconditional Theorem 2** (`thm_nonuniform_unconditional`, `thm_nonuniform_canonical_nonvacuous`).
 - `RequestProject/AxiomCheck.lean` & `RequestProject/Main.lean`: full 404-declaration `#print axioms` audit and consumer smoke test.
-- [`docs/RESULTS.md`](docs/RESULTS.md), [`VALIDATION.md`](VALIDATION.md), [`PROVENANCE.md`](PROVENANCE.md), [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md): detailed theorem-to-Lean mapping, verification evidence, and formalization boundaries.
+- [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/DEPENDENCY_GRAPH.md`](docs/DEPENDENCY_GRAPH.md), [`docs/dependency-graph.html`](docs/dependency-graph.html), [`VALIDATION.md`](VALIDATION.md), [`PROVENANCE.md`](PROVENANCE.md), [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md): detailed theorem-to-Lean mapping, kernel-extracted dependency graphs (Mermaid, SVG, DOT, and interactive HTML), verification evidence, and formalization boundaries.
 
 ## Paper-to-Lean summary table
 
@@ -64,6 +64,21 @@ See [`docs/RESULTS.md`](docs/RESULTS.md) for the complete module-by-module decla
 | **Proposition 2** (Exact dense regime `G(κ)`, eqs. (7)–(8), App. A.7) | `csInf_fcost_eq_gExact`, `GExact_lt_gExact`, `volume_l1BallAt`, `dense_pointwise_lower_bound`, `covCost_staggered_upper_bound`, `prop_dense_unconditional` | `DenseRegime`, `AttainmentAndStaggered`, `PoissonThermodynamics` |
 | **Remark 2** (Canonical price of stop minimization, App. A.9) | `min_stops_square_lower_bound`, `diamondLattice_pairwise_separated`, `diamondLattice_covers_plane`, `rem_lexmin_factor_two` | `DenseRegime` |
 | **Theorem 2** (Non-uniform demand scaling law, eq. (9), App. A.8) | `riemann_good_cells_tendsto_integral`, `thm_nonuniform`, `thm_nonuniform_unconditional`, `thm_nonuniform_canonical_nonvacuous` | `NonUniform`, `UnconditionalTheorems` |
+
+## Dependency graphs
+
+Kernel-verified dependency graphs at both the **manuscript-result** level (20 nodes covering foundations, Lemmas 1–11, Propositions 1–2, Remarks 1–2, and Theorems 1–2) and the **module** level (11 proof modules) are extracted directly from the compiled Lean `v4.28.0` environment:
+
+- [docs/DEPENDENCY_GRAPH.md](docs/DEPENDENCY_GRAPH.md): GitHub-renderable Mermaid diagrams and full dependency tables.
+- [docs/dependency-graph.html](docs/dependency-graph.html): self-contained offline interactive graph explorer with upstream/downstream highlighting and declaration search.
+- Static vector and Graphviz sources: [docs/paper-dependency-graph.svg](docs/paper-dependency-graph.svg), [docs/paper-dependency-graph.dot](docs/paper-dependency-graph.dot), [docs/module-dependency-graph.svg](docs/module-dependency-graph.svg), [docs/module-dependency-graph.dot](docs/module-dependency-graph.dot), and raw kernel data in [docs/dependency-data.json](docs/dependency-data.json).
+
+To regenerate all dependency graphs from a compiled build:
+
+```sh
+lake env lean scripts/extract_deps.lean
+python3 scripts/build_dep_graph.py
+```
 
 ## Formalization boundary
 

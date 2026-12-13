@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>covering-route-lean — Dependency Graph Explorer</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --up: #0284c7;
+    --down: #d97706;
+    --sel: #10b981;
+    --edge: #94a3b8;
+    --shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --subtle: #94a3b8;
+    --accent: #60a5fa;
+    --accent-soft: #1e3a8a;
+    --up: #38bdf8;
+    --down: #fbbf24;
+    --sel: #34d399;
+    --edge: #64748b;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    margin-right: 8px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand span {
+    font-size: 11.5px;
+    color: var(--subtle);
+  }
+  .tabs {
+    display: inline-flex;
+    background: var(--surface-2);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  input[type="search"], select {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  input[type="search"] { width: 210px; }
+  input[type="search"]:focus, select:focus { border-color: var(--accent); }
+  button.btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:hover { border-color: var(--accent); }
+  .subbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 11.5px;
+    user-select: none;
+  }
+  .chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+    background: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+    background-size: 24px 24px;
+  }
+  .canvas-wrap:active { cursor: grabbing; }
+  svg#graph {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .node-group { cursor: pointer; transition: opacity 0.15s ease; }
+  .edge-path { fill: none; transition: opacity 0.15s ease, stroke 0.15s ease; }
+  .legend-float {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 12px;
+    box-shadow: var(--shadow);
+    font-size: 11.5px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    pointer-events: none;
+  }
+  .zoom-float {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    gap: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px;
+    box-shadow: var(--shadow);
+  }
+  aside#inspector {
+    width: 370px;
+    max-width: 42vw;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .insp-title { margin: 4px 0 2px; font-size: 17px; font-weight: 700; }
+  .insp-sub { font-size: 12px; color: var(--subtle); }
+  .insp-desc { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; }
+  .section-hdr {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--subtle);
+    font-weight: 700;
+    margin: 0 0 6px;
+  }
+  .rel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rel-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .rel-link {
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .rel-link:hover { text-decoration: underline; }
+  .witness {
+    margin-top: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--subtle);
+    word-break: break-word;
+  }
+  .decl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .decl-item {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    padding: 4px 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    word-break: break-word;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .stat-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .stat-val { font-size: 16px; font-weight: 700; }
+  .stat-lbl { font-size: 11px; color: var(--subtle); }
+  @media (max-width: 900px) {
+    .main { flex-direction: column; }
+    aside#inspector { width: 100%; max-width: 100%; height: 42vh; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>covering-route-lean · Dependency Graph Explorer</h1>
+    <span>Lean v4.28.0 / Mathlib v4.28.0 · 404 audited declarations · 0 sorry</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-view="paper">Paper Results (20)</button>
+    <button class="tab" data-view="modules">Lean Modules (11)</button>
+  </div>
+  <div class="controls">
+    <input type="search" id="search" placeholder="Search node or Lean symbol..." />
+    <select id="edgeMode"></select>
+    <button class="btn" id="clearSel">Clear Selection</button>
+    <button class="btn" id="downloadSvg">Export SVG</button>
+    <button class="btn" id="themeBtn">Dark Mode</button>
+  </div>
+</header>
+<div class="subbar" id="filterBar"></div>
+<div class="main">
+  <div class="canvas-wrap" id="canvasWrap">
+    <svg id="graph" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--edge)"/>
+        </marker>
+        <marker id="arr-up" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--up)"/>
+        </marker>
+        <marker id="arr-down" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--down)"/>
+        </marker>
+      </defs>
+      <g id="viewport"></g>
+    </svg>
+    <div class="legend-float" id="selLegend">
+      <span><span class="dot" style="background:var(--sel)"></span> Selected</span>
+      <span><span class="dot" style="background:var(--up)"></span> Upstream Prerequisites</span>
+      <span><span class="dot" style="background:var(--down)"></span> Downstream Dependents</span>
+    </div>
+    <div class="zoom-float">
+      <button class="btn" id="zoomIn">+</button>
+      <button class="btn" id="zoomOut">-</button>
+      <button class="btn" id="zoomFit">Fit</button>
+    </div>
+  </div>
+  <aside id="inspector"></aside>
+</div>
+
+<script>
+const GRAPH_DATA = {"categories":{"foundation":{"label":"Foundations","fill":"#eef2ff","stroke":"#4f46e5","text":"#1e1b4b","badge":"#4338ca","dark_fill":"#1e1b4b","dark_stroke":"#818cf8","dark_text":"#e0e7ff"},"lemma":{"label":"Lemmas (1\u201311)","fill":"#eff6ff","stroke":"#2563eb","text":"#172554","badge":"#1d4ed8","dark_fill":"#172554","dark_stroke":"#60a5fa","dark_text":"#dbeafe"},"theorem":{"label":"Main Theorems (1\u20132)","fill":"#ecfdf5","stroke":"#059669","text":"#064e3b","badge":"#047857","dark_fill":"#064e3b","dark_stroke":"#34d399","dark_text":"#d1fae5"},"proposition":{"label":"Propositions (1\u20132)","fill":"#fffbeb","stroke":"#d97706","text":"#78350f","badge":"#b45309","dark_fill":"#451a03","dark_stroke":"#fbbf24","dark_text":"#fef3c7"},"remark":{"label":"Remarks (1\u20132)","fill":"#faf5ff","stroke":"#9333ea","text":"#3b0764","badge":"#7e22ce","dark_fill":"#3b0764","dark_stroke":"#c084fc","dark_text":"#f3e8ff"}},"paper":{"box_w":200,"box_h":62,"width":1292,"height":822,"nodes":[{"id":"prob_form","short_title":"Problem Formulation","title":"Problem Formulation","section":"Sec. 2.1","category":"foundation","summary":"Planar l1 covering-route functional covCost (L_{c,a}(F)), TSP functional tspCost, and rectangle stop-clamping invariance.","decls":["CoveringRoute.covCost","CoveringRoute.tspCost","CoveringRoute.covCost_restricted_eq"],"layer":0,"x":546.0,"y":32},{"id":"attainment","short_title":"Exact Attainment","title":"Exact Attainment of Minimum Cost","section":"Sec. 2.1","category":"foundation","summary":"Compactness proof that an optimal feasible pair (S*, T*) attaining covCost c a F with |S*| <= |F| always exists.","decls":["AttainmentAndStaggered.covCost_attained"],"layer":1,"x":774.0,"y":148},{"id":"point_proc","short_title":"Point-Process Layer","title":"Measurability & Spatial Point-Process Layer","section":"Foundations","category":"foundation","summary":"Lower semicontinuity and Borel measurability of covCost/corridorSquareCost, concrete uniform/density/IID measures, and M-ary Poisson sub-/superadditivity.","decls":["PointProcess.measurable_covCost_vec","PointProcess.measurable_corridorSquareCost_vec","PointProcess.uniformSquareMeasure","PointProcess.densityMeasure","PointProcess.canonicalIIDMeasure","PointProcess.poisson_binary_subadditive","PointProcess.regionPoisson_subadditive_M","PointProcess.regionPoisson_superadditive_M","PointProcess.admissible_clampedCovCost","PointProcess.admissible_corridorSquareCost"],"layer":2,"x":774.0,"y":264},{"id":"lem_1","short_title":"Lemma 1: Scaling","title":"Lemma 1: Scaling & Coordinate Reduction","section":"Sec. 2.2, eq. (3)","category":"lemma","summary":"Translation invariance, homogeneity L_{alpha c, alpha a}(alpha * F) = alpha L_{c,a}(F), and blown-up coordinate reduction.","decls":["CoveringRoute.covCost_translate","CoveringRoute.lem_scaling","CoveringRoute.lem_scaling_reduction","SectionReview.solutionCost_smul"],"layer":1,"x":90.0,"y":148},{"id":"lem_2","short_title":"Lemma 2: Basic Bounds","title":"Lemma 2: Smoothness & Normalized Bound","section":"App. A.2.1, eqs. (15)-(16)","category":"lemma","summary":"Few's planar strip TSP bound, demand monotonicity, insertion/deletion smoothness, and normalized window upper bound.","decls":["CoveringRoute.tspCost_le_strip_bound","CoveringRoute.covCost_mono","CoveringRoute.covCost_union_le","CoveringRoute.lem_insertion_smoothness","CoveringRoute.lem_poisson_normalized_bound"],"layer":1,"x":546.0,"y":148},{"id":"lem_3","short_title":"Lemma 3: Subadditivity","title":"Lemma 3: Partition & Grid Subadditivity","section":"App. A.2.1, eq. (17)","category":"lemma","summary":"Anchor-tour grafting subadditivity over M subrectangles and m x m square grid error bound 20 m s.","decls":["CoveringRoute.lem_partition_subadditivity","CoveringRoute.lem_grid_subadditivity"],"layer":2,"x":546.0,"y":264},{"id":"lem_4","short_title":"Lemma 4: Pos. Density","title":"Lemma 4: Positive Asymptotic Density","section":"App. A.2.2","category":"lemma","summary":"4r-separated demands force 2r-separated stops and tour length >= 2r(K-1)+, yielding positive Poisson density theta(r) > 0.","decls":["DenseRegime.tourLen_ge_of_pairwise_separated","ThermodynamicLimit.covCost_ge_of_separated_demands","ThermodynamicLimit.thetaDensity_pos","ThermodynamicLimit.lem_positive_density","PoissonThermodynamics.PhiPoisson_lower_bound"],"layer":3,"x":432.0,"y":380},{"id":"lem_5","short_title":"Lemma 5: Corridor L^B","title":"Lemma 5: Boundary Functional & Repair","section":"App. A.2.3, eqs. (18)-(20)","category":"lemma","summary":"Concrete single-route corridor functional corridorCost (L^B), superadditivity, perimeter-strip repair, and O((s+r)/s^2) repair gap.","decls":["ThermodynamicLimit.covCost_small_window_le","ThermodynamicLimit.perimeter_strip_point_covered","ThermodynamicLimit.BoundaryFunctionalSpec","ThermodynamicLimit.tendsto_boundary_repair_gap_zero","CorridorFunctional.corridorCost_superadditive","CorridorFunctional.covCost_le_corridorCost_repair","CorridorFunctional.concreteBoundaryFunctionalSpec","CorridorFunctional.exists_boundaryFunctionalSpec"],"layer":1,"x":1002.0,"y":148},{"id":"lem_6","short_title":"Lemma 6: Mean Limit","title":"Lemma 6: Mean Thermodynamic Limit","section":"App. A.2.4","category":"lemma","summary":"Dyadic and real-window ceiling tiling proving muTherm(r, a) = lim Phi(lambda)/lambda^2 in (0, inf) and defining phiKappa.","decls":["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.muTherm","PoissonThermodynamics.phiKappa","PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.muTherm_pos","PoissonThermodynamics.phiKappa_pos","PoissonThermodynamics.tendsto_PhiCorridor_div_sq","PoissonThermodynamics.tendsto_PhiTSP_div_sq","PoissonThermodynamics.beta1TSP_pos"],"layer":4,"x":546.0,"y":496},{"id":"lem_7","short_title":"Lemma 7: Strong Limit","title":"Lemma 7: Strong Fixed-Radius Limit","section":"App. A.3.1","category":"lemma","summary":"Countable-K multigrid strong law of large numbers, real-window monotone interpolation, and sqrt(eta) intensity scaling.","decls":["ThermodynamicLimit.tendsto_real_window_of_nat_monotone","ThermodynamicLimit.lem_strong_intensity_scaling","AttainmentAndStaggered.lem_strong_multigrid_ae","PoissonThermodynamics.lem_strong_concrete"],"layer":5,"x":204.0,"y":612},{"id":"lem_8","short_title":"Lemma 8: Intensity Cont.","title":"Lemma 8: Intensity Stability & Continuity","section":"App. A.3.2","category":"lemma","summary":"Intensity-superposition increment bound and continuity of phi_kappa(gamma) on (0, inf).","decls":["ThermodynamicLimit.continuousOn_H_of_stability","PoissonThermodynamics.intensity_increment_H","PoissonThermodynamics.continuousOn_phiKappa"],"layer":5,"x":432.0,"y":612},{"id":"lem_9","short_title":"Lemma 9: Var. Radius","title":"Lemma 9: Variable-Radius & De-Poissonization","section":"App. A.3.3-A.4","category":"lemma","summary":"Poisson Chernoff bound for variable-radius almost-sure limits and O(n^{-1/4}) mean de-Poissonization.","decls":["ThermodynamicLimit.variable_radius_dilation","ThermodynamicLimit.chernoff_poisson_exponent_ge_quarter","ThermodynamicLimit.lem_variable_radius_ae","ThermodynamicLimit.lem_mean_depoissonization"],"layer":2,"x":318.0,"y":264},{"id":"lem_10","short_title":"Lemma 10: Local Replace","title":"Lemma 10: Local Replacement Bound","section":"App. A.5.1, eq. (32)","category":"lemma","summary":"Deterministic local perturbation bound a + 2c + 2 max(d1(x, z_x), d1(y, z_y)) upon replacing one demand point.","decls":["CoveringRoute.covCost_insert_le_add_local","CoveringRoute.lem_local_replacement"],"layer":1,"x":318.0,"y":148},{"id":"lem_11","short_title":"Lemma 11: 4th-Moment Tail","title":"Lemma 11: Fourth-Moment Martingale Concentration","section":"App. A.5.2","category":"lemma","summary":"Self-contained Rosenthal fourth-moment martingale inequality, cell-miss tail bound, and Borel-Cantelli complete convergence.","decls":["ThermodynamicLimit.martingale_fourth_moment_le","ThermodynamicLimit.cell_miss_prob_le","ThermodynamicLimit.prob_abs_gt_le_fourth_moment","ThermodynamicLimit.summable_log_sq_div_sq","ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.single_increment_fourth_moment_le","UnconditionalTheorems.binom_fourth_moment_le"],"layer":3,"x":660.0,"y":380},{"id":"thm_1","short_title":"Theorem 1: BHH Law","title":"Theorem 1: Homogeneous Scaling Law","section":"Sec. 3","category":"theorem","summary":"Unconditional BHH-type scaling law: L_n / sqrt(A n) -> phi_kappa(gamma) > 0 both in expectation and almost surely, with canonical witness.","decls":["ThermodynamicLimit.thm_main","UnconditionalTheorems.thm_main_unconditional","UnconditionalTheorems.thm_main_canonical_nonvacuous"],"layer":5,"x":888.0,"y":612},{"id":"thm_2","short_title":"Theorem 2: Non-Uniform","title":"Theorem 2: Non-Uniform Demand Scaling Law","section":"Sec. 5, eq. (9), App. A.8","category":"theorem","summary":"Dyadic Riemann good-cell pinch and coupling proving L_n / sqrt(n) -> int_R sqrt(delta x) phi_kappa(gamma_0 delta x) in L1, E, and P.","decls":["NonUniform.uniformContinuousOn_localIntegrand","NonUniform.riemann_good_cells_tendsto_integral","NonUniform.exceptional_region_upper_bound","NonUniform.nonuniform_coupling_pointwise","NonUniform.countable_grid_pinch","NonUniform.thm_nonuniform","UnconditionalTheorems.exists_good_dyadic_cells","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto","UnconditionalTheorems.thm_nonuniform_unconditional","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],"layer":6,"x":204.0,"y":728},{"id":"prop_1","short_title":"Prop. 1: Sparse Regime","title":"Proposition 1: Sparse Regime & Non-Monotonicity","section":"Sec. 3.1, eq. (6), App. A.6","category":"proposition","summary":"Finite-sample sparse sandwich, O(gamma^{3/2}) expansion around beta_1, phi_kappa(0+) = beta_1, and global non-monotonicity for kappa > 2.","decls":["SparseAndStops.tspCost_le_tourLen_add_detours","SparseAndStops.card_isolatedDemands_le_stops","SparseAndStops.finite_sparse_sandwich","SparseAndStops.prop_sparse_expansion","SparseAndStops.prop_sparse_tendsto_zero","SparseAndStops.prop_sparse_hump_of_gt_two","SparseAndStops.prop_sparse_nonmonotone","PoissonThermodynamics.prop_sparse_expansion_unconditional","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional","PoissonThermodynamics.prop_sparse_hump_unconditional","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],"layer":6,"x":432.0,"y":728},{"id":"prop_2","short_title":"Prop. 2: Dense G(\u03ba)","title":"Proposition 2: Exact Dense Regime G(\u03ba)","section":"Sec. 3.2, eqs. (7)-(8), App. A.7","category":"proposition","summary":"Exact 2D Lebesgue l1 diamond area 2 rho^2, Jensen lower bound, staggered serpentine covering tour, and sqrt(gamma) phi_kappa(gamma) -> G(kappa).","decls":["DenseRegime.csInf_fcost_eq_gExact","DenseRegime.GExact_closed_form","DenseRegime.GExact_lt_gExact","DenseRegime.volume_l1BallAt","DenseRegime.volume_diff_l1BallAt_le","DenseRegime.concaveOn_fRho","DenseRegime.dense_pointwise_lower_bound","DenseRegime.prop_dense","AttainmentAndStaggered.covCost_staggered_upper_bound","PoissonThermodynamics.prop_dense_unconditional"],"layer":5,"x":660.0,"y":612},{"id":"rem_1","short_title":"Remark 1: Stop Counts","title":"Remark 1: Companion Stop-Count Law","section":"Sec. 3, eqs. (4)-(5)","category":"remark","summary":"Concavity of kappa -> phi_kappa(gamma), subdifferential sandwich, and a.s. convergence |S_n*| / n -> phi'_kappa(gamma) / sqrt(gamma).","decls":["SparseAndStops.concaveOn_sampleNormCost","SparseAndStops.concaveOn_pointwise_limit","SparseAndStops.stopCount_diff_quotient_sandwich","SparseAndStops.rem_stopcount_tendsto","SparseAndStops.rem_stopcount_zero_price","SparseAndStops.rem_stopcount_dense_upper","UnconditionalTheorems.concaveOn_phiKappa","UnconditionalTheorems.rem_stopcount_unconditional"],"layer":6,"x":888.0,"y":728},{"id":"rem_2","short_title":"Remark 2: Stop Price","title":"Remark 2: Canonical Price of Stop Minimization","section":"Sec. 3.2, App. A.9","category":"remark","summary":"Area stop-count lower bound, canonical diamond lattice tiling, and exact factor-2 tour length penalty 2 G(0) lambda^2 / r.","decls":["DenseRegime.min_stops_square_lower_bound","DenseRegime.diamondLattice_pairwise_separated","DenseRegime.diamondLattice_covers_plane","DenseRegime.rem_lexmin_factor_two"],"layer":6,"x":660.0,"y":728}],"reduced_edges":[{"from":"attainment","to":"point_proc","witnesses":[["AttainmentAndStaggered.covCost_attained","PointProcess.admissible_clampedCovCost"],["AttainmentAndStaggered.covCost_attained","PointProcess.measurable_covCost_vec"]]},{"from":"lem_1","to":"lem_6","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"lem_1","to":"lem_9","witnesses":[["CoveringRoute.lem_scaling","ThermodynamicLimit.variable_radius_dilation"],["SectionReview.solutionCost_smul","ThermodynamicLimit.variable_radius_dilation"]]},{"from":"lem_10","to":"lem_11","witnesses":[["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"lem_11","to":"thm_1","witnesses":[["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.complete_convergence_implies_ae","ThermodynamicLimit.thm_main"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","ThermodynamicLimit.thm_main"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.summable_log_sq_div_sq","ThermodynamicLimit.thm_main"],["ThermodynamicLimit.summable_log_sq_div_sq","UnconditionalTheorems.thm_main_canonical_nonvacuous"]]},{"from":"lem_11","to":"thm_2","witnesses":[["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_nonuniform_unconditional"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_unconditional"],["UnconditionalTheorems.binom_fourth_moment_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["UnconditionalTheorems.binom_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["UnconditionalTheorems.binom_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_unconditional"],["UnconditionalTheorems.single_increment_fourth_moment_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["UnconditionalTheorems.single_increment_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["UnconditionalTheorems.single_increment_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_unconditional"]]},{"from":"lem_2","to":"lem_3","witnesses":[["CoveringRoute.tspCost_le_strip_bound","CoveringRoute.lem_grid_subadditivity"],["CoveringRoute.tspCost_le_strip_bound","CoveringRoute.lem_partition_subadditivity"]]},{"from":"lem_2","to":"point_proc","witnesses":[["CoveringRoute.tspCost_le_strip_bound","PointProcess.admissible_clampedCovCost"],["CoveringRoute.tspCost_le_strip_bound","PointProcess.admissible_corridorSquareCost"]]},{"from":"lem_3","to":"lem_6","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"lem_4","to":"lem_6","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.beta1TSP_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.muTherm_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.phiKappa_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.beta1TSP_pos"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.muTherm_pos"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.phiKappa_pos"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"lem_5","to":"point_proc","witnesses":[["CorridorFunctional.corridorCost_superadditive","PointProcess.admissible_corridorSquareCost"]]},{"from":"lem_6","to":"lem_7","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.lem_strong_concrete"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_6","to":"lem_8","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.intensity_increment_H"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.intensity_increment_H"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.intensity_increment_H"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.continuousOn_phiKappa"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_6","to":"prop_2","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_dense_unconditional"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.prop_dense_unconditional"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.prop_dense_unconditional"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_6","to":"thm_1","witnesses":[["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","ThermodynamicLimit.thm_main"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","UnconditionalTheorems.thm_main_canonical_nonvacuous"]]},{"from":"lem_8","to":"prop_1","witnesses":[["PoissonThermodynamics.continuousOn_phiKappa","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PoissonThermodynamics.intensity_increment_H","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["ThermodynamicLimit.continuousOn_H_of_stability","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"lem_8","to":"thm_2","witnesses":[["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.thm_nonuniform_unconditional"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.thm_nonuniform_unconditional"],["ThermodynamicLimit.continuousOn_H_of_stability","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.continuousOn_H_of_stability","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["ThermodynamicLimit.continuousOn_H_of_stability","UnconditionalTheorems.thm_nonuniform_unconditional"]]},{"from":"point_proc","to":"lem_11","witnesses":[["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.single_increment_fourth_moment_le"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.single_increment_fourth_moment_le"],["PointProcess.uniformSquareMeasure","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.uniformSquareMeasure","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"point_proc","to":"lem_4","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.uniformSquareMeasure","PoissonThermodynamics.PhiPoisson_lower_bound"]]},{"from":"prob_form","to":"attainment","witnesses":[["CoveringRoute.covCost","AttainmentAndStaggered.covCost_attained"]]},{"from":"prob_form","to":"lem_1","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_translate"],["CoveringRoute.covCost","CoveringRoute.lem_scaling"],["CoveringRoute.covCost","CoveringRoute.lem_scaling_reduction"]]},{"from":"prob_form","to":"lem_10","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_insert_le_add_local"],["CoveringRoute.covCost","CoveringRoute.lem_local_replacement"]]},{"from":"prob_form","to":"lem_2","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_mono"],["CoveringRoute.covCost","CoveringRoute.covCost_union_le"],["CoveringRoute.covCost","CoveringRoute.lem_insertion_smoothness"],["CoveringRoute.covCost","CoveringRoute.lem_poisson_normalized_bound"],["CoveringRoute.tspCost","CoveringRoute.lem_insertion_smoothness"],["CoveringRoute.tspCost","CoveringRoute.lem_poisson_normalized_bound"],["CoveringRoute.tspCost","CoveringRoute.tspCost_le_strip_bound"]]},{"from":"prob_form","to":"lem_5","witnesses":[["CoveringRoute.covCost","CorridorFunctional.concreteBoundaryFunctionalSpec"],["CoveringRoute.covCost","CorridorFunctional.covCost_le_corridorCost_repair"],["CoveringRoute.covCost","CorridorFunctional.exists_boundaryFunctionalSpec"],["CoveringRoute.covCost","ThermodynamicLimit.BoundaryFunctionalSpec"],["CoveringRoute.covCost","ThermodynamicLimit.covCost_small_window_le"],["CoveringRoute.covCost","ThermodynamicLimit.tendsto_boundary_repair_gap_zero"]]},{"from":"prop_2","to":"prop_1","witnesses":[["AttainmentAndStaggered.covCost_staggered_upper_bound","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.csInf_fcost_eq_gExact","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.dense_pointwise_lower_bound","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.prop_dense","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.volume_diff_l1BallAt_le","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_hump_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["PoissonThermodynamics.prop_dense_unconditional","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"prop_2","to":"rem_2","witnesses":[["DenseRegime.volume_l1BallAt","DenseRegime.min_stops_square_lower_bound"],["DenseRegime.volume_l1BallAt","DenseRegime.rem_lexmin_factor_two"]]},{"from":"thm_1","to":"rem_1","witnesses":[["UnconditionalTheorems.thm_main_unconditional","UnconditionalTheorems.concaveOn_phiKappa"],["UnconditionalTheorems.thm_main_unconditional","UnconditionalTheorems.rem_stopcount_unconditional"]]}],"all_edges":[{"from":"attainment","to":"lem_11","witnesses":[["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.binom_fourth_moment_le"],["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"attainment","to":"lem_4","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.PhiPoisson_lower_bound"]]},{"from":"attainment","to":"lem_6","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.beta1TSP_pos"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.muTherm_pos"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.phiKappa_pos"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"attainment","to":"lem_7","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"attainment","to":"lem_8","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.continuousOn_phiKappa"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.intensity_increment_H"]]},{"from":"attainment","to":"point_proc","witnesses":[["AttainmentAndStaggered.covCost_attained","PointProcess.admissible_clampedCovCost"],["AttainmentAndStaggered.covCost_attained","PointProcess.measurable_covCost_vec"]]},{"from":"attainment","to":"prop_1","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.prop_sparse_hump_unconditional"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"]]},{"from":"attainment","to":"prop_2","witnesses":[["AttainmentAndStaggered.covCost_attained","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"attainment","to":"rem_1","witnesses":[["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.concaveOn_phiKappa"],["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"attainment","to":"thm_1","witnesses":[["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"attainment","to":"thm_2","witnesses":[["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["AttainmentAndStaggered.covCost_attained","UnconditionalTheorems.thm_nonuniform_unconditional"]]},{"from":"lem_1","to":"lem_6","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.covCost_translate","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"lem_1","to":"lem_7","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.lem_strong_concrete"],["CoveringRoute.lem_scaling","PoissonThermodynamics.lem_strong_concrete"],["CoveringRoute.lem_scaling","ThermodynamicLimit.lem_strong_intensity_scaling"],["SectionReview.solutionCost_smul","PoissonThermodynamics.lem_strong_concrete"],["SectionReview.solutionCost_smul","ThermodynamicLimit.lem_strong_intensity_scaling"]]},{"from":"lem_1","to":"lem_8","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.covCost_translate","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.lem_scaling","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.lem_scaling","PoissonThermodynamics.intensity_increment_H"],["SectionReview.solutionCost_smul","PoissonThermodynamics.continuousOn_phiKappa"],["SectionReview.solutionCost_smul","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_1","to":"lem_9","witnesses":[["CoveringRoute.lem_scaling","ThermodynamicLimit.variable_radius_dilation"],["SectionReview.solutionCost_smul","ThermodynamicLimit.variable_radius_dilation"]]},{"from":"lem_1","to":"prop_1","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.covCost_translate","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.covCost_translate","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.covCost_translate","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["CoveringRoute.lem_scaling","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["SectionReview.solutionCost_smul","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"lem_1","to":"prop_2","witnesses":[["CoveringRoute.covCost_translate","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_1","to":"rem_1","witnesses":[["CoveringRoute.covCost_translate","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.covCost_translate","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.lem_scaling","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_scaling","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.lem_scaling_reduction","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_scaling_reduction","UnconditionalTheorems.rem_stopcount_unconditional"],["SectionReview.solutionCost_smul","UnconditionalTheorems.concaveOn_phiKappa"],["SectionReview.solutionCost_smul","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_1","to":"thm_1","witnesses":[["CoveringRoute.covCost_translate","ThermodynamicLimit.thm_main"],["CoveringRoute.covCost_translate","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.covCost_translate","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.lem_scaling","ThermodynamicLimit.thm_main"],["CoveringRoute.lem_scaling","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.lem_scaling","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.lem_scaling_reduction","ThermodynamicLimit.thm_main"],["CoveringRoute.lem_scaling_reduction","UnconditionalTheorems.thm_main_canonical_nonvacuous"]]},{"from":"lem_1","to":"thm_2","witnesses":[["CoveringRoute.covCost_translate","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.covCost_translate","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.covCost_translate","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.lem_scaling","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.lem_scaling","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.lem_scaling","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.lem_scaling_reduction","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.lem_scaling_reduction","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"lem_10","to":"lem_11","witnesses":[["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"lem_10","to":"rem_1","witnesses":[["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_10","to":"thm_1","witnesses":[["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"lem_10","to":"thm_2","witnesses":[["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.covCost_insert_le_add_local","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.lem_local_replacement","UnconditionalTheorems.thm_nonuniform_unconditional"]]},{"from":"lem_11","to":"rem_1","witnesses":[["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.rem_stopcount_unconditional"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.rem_stopcount_unconditional"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.rem_stopcount_unconditional"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_11","to":"thm_1","witnesses":[["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.complete_convergence_implies_ae","ThermodynamicLimit.thm_main"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.complete_convergence_implies_ae","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.prob_abs_gt_le_fourth_moment","ThermodynamicLimit.thm_main"]]},{"from":"lem_11","to":"thm_2","witnesses":[["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["ThermodynamicLimit.cell_miss_prob_le","UnconditionalTheorems.thm_nonuniform_unconditional"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["ThermodynamicLimit.martingale_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_unconditional"],["UnconditionalTheorems.binom_fourth_moment_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["UnconditionalTheorems.binom_fourth_moment_le","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"lem_2","to":"lem_11","witnesses":[["CoveringRoute.covCost_mono","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.covCost_mono","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"lem_2","to":"lem_3","witnesses":[["CoveringRoute.tspCost_le_strip_bound","CoveringRoute.lem_grid_subadditivity"],["CoveringRoute.tspCost_le_strip_bound","CoveringRoute.lem_partition_subadditivity"]]},{"from":"lem_2","to":"lem_4","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.PhiPoisson_lower_bound"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.PhiPoisson_lower_bound"]]},{"from":"lem_2","to":"lem_6","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.covCost_mono","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.covCost_mono","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.covCost_mono","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.covCost_mono","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.covCost_mono","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.muTherm_pos"]]},{"from":"lem_2","to":"lem_7","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.lem_strong_concrete"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_2","to":"lem_8","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.covCost_mono","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.covCost_union_le","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.covCost_union_le","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.lem_insertion_smoothness","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.lem_insertion_smoothness","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_2","to":"point_proc","witnesses":[["CoveringRoute.tspCost_le_strip_bound","PointProcess.admissible_clampedCovCost"],["CoveringRoute.tspCost_le_strip_bound","PointProcess.admissible_corridorSquareCost"]]},{"from":"lem_2","to":"prop_1","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.covCost_mono","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.covCost_mono","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.covCost_mono","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["CoveringRoute.covCost_union_le","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.lem_insertion_smoothness","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.prop_sparse_hump_unconditional"]]},{"from":"lem_2","to":"prop_2","witnesses":[["CoveringRoute.covCost_mono","PoissonThermodynamics.prop_dense_unconditional"],["CoveringRoute.tspCost_le_strip_bound","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_2","to":"rem_1","witnesses":[["CoveringRoute.covCost_mono","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.covCost_mono","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_2","to":"thm_1","witnesses":[["CoveringRoute.covCost_mono","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.covCost_mono","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.lem_insertion_smoothness","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.tspCost_le_strip_bound","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"lem_2","to":"thm_2","witnesses":[["CoveringRoute.covCost_mono","NonUniform.nonuniform_coupling_pointwise"],["CoveringRoute.covCost_mono","NonUniform.thm_nonuniform"],["CoveringRoute.covCost_mono","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.covCost_mono","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.covCost_mono","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.covCost_union_le","NonUniform.nonuniform_coupling_pointwise"],["CoveringRoute.covCost_union_le","NonUniform.thm_nonuniform"],["CoveringRoute.covCost_union_le","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"]]},{"from":"lem_3","to":"lem_6","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.muTherm_pos"]]},{"from":"lem_3","to":"lem_7","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.lem_strong_concrete"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_3","to":"lem_8","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_3","to":"prop_1","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"]]},{"from":"lem_3","to":"prop_2","witnesses":[["CoveringRoute.lem_grid_subadditivity","PoissonThermodynamics.prop_dense_unconditional"],["CoveringRoute.lem_partition_subadditivity","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_3","to":"rem_1","witnesses":[["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_3","to":"thm_1","witnesses":[["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"lem_3","to":"thm_2","witnesses":[["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.lem_grid_subadditivity","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.lem_partition_subadditivity","UnconditionalTheorems.thm_nonuniform_unconditional"]]},{"from":"lem_4","to":"lem_6","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.beta1TSP_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.muTherm_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.phiKappa_pos"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.beta1TSP_pos"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.muTherm_pos"]]},{"from":"lem_4","to":"lem_7","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.lem_strong_concrete"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.covCost_ge_of_separated_demands","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.thetaDensity_pos","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_4","to":"lem_8","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.continuousOn_phiKappa"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.intensity_increment_H"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.intensity_increment_H"],["ThermodynamicLimit.covCost_ge_of_separated_demands","PoissonThermodynamics.continuousOn_phiKappa"],["ThermodynamicLimit.covCost_ge_of_separated_demands","PoissonThermodynamics.intensity_increment_H"],["ThermodynamicLimit.thetaDensity_pos","PoissonThermodynamics.continuousOn_phiKappa"],["ThermodynamicLimit.thetaDensity_pos","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_4","to":"prop_1","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.prop_sparse_hump_unconditional"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.prop_sparse_hump_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"]]},{"from":"lem_4","to":"prop_2","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","PoissonThermodynamics.prop_dense_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","PoissonThermodynamics.prop_dense_unconditional"],["ThermodynamicLimit.covCost_ge_of_separated_demands","PoissonThermodynamics.prop_dense_unconditional"],["ThermodynamicLimit.thetaDensity_pos","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_4","to":"rem_1","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.concaveOn_phiKappa"],["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.rem_stopcount_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.concaveOn_phiKappa"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.rem_stopcount_unconditional"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.rem_stopcount_unconditional"],["ThermodynamicLimit.thetaDensity_pos","UnconditionalTheorems.concaveOn_phiKappa"],["ThermodynamicLimit.thetaDensity_pos","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_4","to":"rem_2","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","DenseRegime.rem_lexmin_factor_two"]]},{"from":"lem_4","to":"thm_1","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.thm_main_unconditional"],["ThermodynamicLimit.thetaDensity_pos","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["ThermodynamicLimit.thetaDensity_pos","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"lem_4","to":"thm_2","witnesses":[["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["DenseRegime.tourLen_ge_of_pairwise_separated","UnconditionalTheorems.thm_nonuniform_unconditional"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.PhiPoisson_lower_bound","UnconditionalTheorems.thm_nonuniform_unconditional"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.covCost_ge_of_separated_demands","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"lem_5","to":"lem_6","witnesses":[["CorridorFunctional.concreteBoundaryFunctionalSpec","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CorridorFunctional.corridorCost_superadditive","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CorridorFunctional.covCost_le_corridorCost_repair","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["ThermodynamicLimit.BoundaryFunctionalSpec","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["ThermodynamicLimit.covCost_small_window_le","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["ThermodynamicLimit.perimeter_strip_point_covered","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["ThermodynamicLimit.tendsto_boundary_repair_gap_zero","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"]]},{"from":"lem_5","to":"lem_7","witnesses":[["CorridorFunctional.concreteBoundaryFunctionalSpec","PoissonThermodynamics.lem_strong_concrete"],["CorridorFunctional.corridorCost_superadditive","PoissonThermodynamics.lem_strong_concrete"],["CorridorFunctional.covCost_le_corridorCost_repair","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.BoundaryFunctionalSpec","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.covCost_small_window_le","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.perimeter_strip_point_covered","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.tendsto_boundary_repair_gap_zero","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_5","to":"point_proc","witnesses":[["CorridorFunctional.corridorCost_superadditive","PointProcess.admissible_corridorSquareCost"]]},{"from":"lem_5","to":"thm_2","witnesses":[["CorridorFunctional.concreteBoundaryFunctionalSpec","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CorridorFunctional.concreteBoundaryFunctionalSpec","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CorridorFunctional.concreteBoundaryFunctionalSpec","UnconditionalTheorems.thm_nonuniform_unconditional"],["CorridorFunctional.corridorCost_superadditive","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CorridorFunctional.corridorCost_superadditive","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CorridorFunctional.corridorCost_superadditive","UnconditionalTheorems.thm_nonuniform_unconditional"],["CorridorFunctional.covCost_le_corridorCost_repair","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CorridorFunctional.covCost_le_corridorCost_repair","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"lem_6","to":"lem_7","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.lem_strong_concrete"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.lem_strong_concrete"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"lem_6","to":"lem_8","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.intensity_increment_H"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.intensity_increment_H"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.continuousOn_phiKappa"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.intensity_increment_H"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.continuousOn_phiKappa"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.intensity_increment_H"]]},{"from":"lem_6","to":"prop_1","witnesses":[["PoissonThermodynamics.beta1TSP_pos","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_sparse_hump_unconditional"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.prop_sparse_hump_unconditional"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"lem_6","to":"prop_2","witnesses":[["PoissonThermodynamics.muTherm","PoissonThermodynamics.prop_dense_unconditional"],["PoissonThermodynamics.phiKappa","PoissonThermodynamics.prop_dense_unconditional"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","PoissonThermodynamics.prop_dense_unconditional"],["ThermodynamicLimit.lem_mean_thermodynamic_limit","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"lem_6","to":"rem_1","witnesses":[["PoissonThermodynamics.muTherm","UnconditionalTheorems.concaveOn_phiKappa"],["PoissonThermodynamics.muTherm","UnconditionalTheorems.rem_stopcount_unconditional"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.concaveOn_phiKappa"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.rem_stopcount_unconditional"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.concaveOn_phiKappa"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.rem_stopcount_unconditional"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.concaveOn_phiKappa"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"lem_6","to":"thm_1","witnesses":[["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.muTherm_pos","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_main_unconditional"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PoissonThermodynamics.phiKappa_pos","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"lem_6","to":"thm_2","witnesses":[["PoissonThermodynamics.muTherm","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.muTherm","UnconditionalTheorems.thm_nonuniform_unconditional"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.phiKappa","UnconditionalTheorems.thm_nonuniform_unconditional"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.tendsto_PhiPoisson_div_sq","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"lem_8","to":"prop_1","witnesses":[["PoissonThermodynamics.continuousOn_phiKappa","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PoissonThermodynamics.intensity_increment_H","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["ThermodynamicLimit.continuousOn_H_of_stability","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"lem_8","to":"thm_2","witnesses":[["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.continuousOn_phiKappa","UnconditionalTheorems.thm_nonuniform_unconditional"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PoissonThermodynamics.intensity_increment_H","UnconditionalTheorems.thm_nonuniform_unconditional"],["ThermodynamicLimit.continuousOn_H_of_stability","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["ThermodynamicLimit.continuousOn_H_of_stability","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"point_proc","to":"lem_11","witnesses":[["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.single_increment_fourth_moment_le"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.single_increment_fourth_moment_le"],["PointProcess.uniformSquareMeasure","UnconditionalTheorems.binom_fourth_moment_le"],["PointProcess.uniformSquareMeasure","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"point_proc","to":"lem_4","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.PhiPoisson_lower_bound"],["PointProcess.uniformSquareMeasure","PoissonThermodynamics.PhiPoisson_lower_bound"]]},{"from":"point_proc","to":"lem_6","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.beta1TSP_pos"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.muTherm_pos"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.phiKappa_pos"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.tendsto_PhiTSP_div_sq"],["PointProcess.admissible_corridorSquareCost","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["PointProcess.measurable_corridorSquareCost_vec","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"]]},{"from":"point_proc","to":"lem_7","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.admissible_corridorSquareCost","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.canonicalIIDMeasure","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.measurable_corridorSquareCost_vec","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.regionPoisson_subadditive_M","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.lem_strong_concrete"],["PointProcess.uniformSquareMeasure","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"point_proc","to":"lem_8","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.continuousOn_phiKappa"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.intensity_increment_H"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.continuousOn_phiKappa"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.intensity_increment_H"],["PointProcess.regionPoisson_subadditive_M","PoissonThermodynamics.continuousOn_phiKappa"],["PointProcess.regionPoisson_subadditive_M","PoissonThermodynamics.intensity_increment_H"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.continuousOn_phiKappa"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.intensity_increment_H"]]},{"from":"point_proc","to":"prop_1","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.prop_sparse_hump_unconditional"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.prop_sparse_hump_unconditional"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"]]},{"from":"point_proc","to":"prop_2","witnesses":[["PointProcess.admissible_clampedCovCost","PoissonThermodynamics.prop_dense_unconditional"],["PointProcess.measurable_covCost_vec","PoissonThermodynamics.prop_dense_unconditional"],["PointProcess.regionPoisson_subadditive_M","PoissonThermodynamics.prop_dense_unconditional"],["PointProcess.regionPoisson_superadditive_M","PoissonThermodynamics.prop_dense_unconditional"],["PointProcess.uniformSquareMeasure","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"point_proc","to":"rem_1","witnesses":[["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.concaveOn_phiKappa"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.rem_stopcount_unconditional"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.concaveOn_phiKappa"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.rem_stopcount_unconditional"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.concaveOn_phiKappa"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.rem_stopcount_unconditional"],["PointProcess.regionPoisson_subadditive_M","UnconditionalTheorems.concaveOn_phiKappa"],["PointProcess.regionPoisson_subadditive_M","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"point_proc","to":"thm_1","witnesses":[["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.thm_main_unconditional"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.thm_main_unconditional"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PointProcess.measurable_covCost_vec","UnconditionalTheorems.thm_main_unconditional"],["PointProcess.regionPoisson_subadditive_M","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["PointProcess.regionPoisson_subadditive_M","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"point_proc","to":"thm_2","witnesses":[["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PointProcess.admissible_clampedCovCost","UnconditionalTheorems.thm_nonuniform_unconditional"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["PointProcess.canonicalIIDMeasure","UnconditionalTheorems.thm_nonuniform_unconditional"],["PointProcess.densityMeasure","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["PointProcess.densityMeasure","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"]]},{"from":"prob_form","to":"attainment","witnesses":[["CoveringRoute.covCost","AttainmentAndStaggered.covCost_attained"]]},{"from":"prob_form","to":"lem_1","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_translate"],["CoveringRoute.covCost","CoveringRoute.lem_scaling"],["CoveringRoute.covCost","CoveringRoute.lem_scaling_reduction"]]},{"from":"prob_form","to":"lem_10","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_insert_le_add_local"],["CoveringRoute.covCost","CoveringRoute.lem_local_replacement"]]},{"from":"prob_form","to":"lem_11","witnesses":[["CoveringRoute.covCost","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.covCost","UnconditionalTheorems.single_increment_fourth_moment_le"],["CoveringRoute.tspCost","UnconditionalTheorems.binom_fourth_moment_le"],["CoveringRoute.tspCost","UnconditionalTheorems.single_increment_fourth_moment_le"]]},{"from":"prob_form","to":"lem_2","witnesses":[["CoveringRoute.covCost","CoveringRoute.covCost_mono"],["CoveringRoute.covCost","CoveringRoute.covCost_union_le"],["CoveringRoute.covCost","CoveringRoute.lem_insertion_smoothness"],["CoveringRoute.covCost","CoveringRoute.lem_poisson_normalized_bound"],["CoveringRoute.tspCost","CoveringRoute.lem_insertion_smoothness"],["CoveringRoute.tspCost","CoveringRoute.lem_poisson_normalized_bound"],["CoveringRoute.tspCost","CoveringRoute.tspCost_le_strip_bound"]]},{"from":"prob_form","to":"lem_3","witnesses":[["CoveringRoute.covCost","CoveringRoute.lem_grid_subadditivity"],["CoveringRoute.covCost","CoveringRoute.lem_partition_subadditivity"],["CoveringRoute.tspCost","CoveringRoute.lem_grid_subadditivity"],["CoveringRoute.tspCost","CoveringRoute.lem_partition_subadditivity"]]},{"from":"prob_form","to":"lem_4","witnesses":[["CoveringRoute.covCost","PoissonThermodynamics.PhiPoisson_lower_bound"],["CoveringRoute.covCost","ThermodynamicLimit.covCost_ge_of_separated_demands"],["CoveringRoute.covCost","ThermodynamicLimit.lem_positive_density"],["CoveringRoute.tspCost","PoissonThermodynamics.PhiPoisson_lower_bound"]]},{"from":"prob_form","to":"lem_5","witnesses":[["CoveringRoute.covCost","CorridorFunctional.concreteBoundaryFunctionalSpec"],["CoveringRoute.covCost","CorridorFunctional.covCost_le_corridorCost_repair"],["CoveringRoute.covCost","CorridorFunctional.exists_boundaryFunctionalSpec"],["CoveringRoute.covCost","ThermodynamicLimit.BoundaryFunctionalSpec"],["CoveringRoute.covCost","ThermodynamicLimit.covCost_small_window_le"],["CoveringRoute.covCost","ThermodynamicLimit.tendsto_boundary_repair_gap_zero"]]},{"from":"prob_form","to":"lem_6","witnesses":[["CoveringRoute.covCost","PoissonThermodynamics.beta1TSP_pos"],["CoveringRoute.covCost","PoissonThermodynamics.muTherm"],["CoveringRoute.covCost","PoissonThermodynamics.muTherm_pos"],["CoveringRoute.covCost","PoissonThermodynamics.phiKappa"],["CoveringRoute.covCost","PoissonThermodynamics.phiKappa_pos"],["CoveringRoute.covCost","PoissonThermodynamics.tendsto_PhiCorridor_div_sq"],["CoveringRoute.covCost","PoissonThermodynamics.tendsto_PhiPoisson_div_sq"],["CoveringRoute.covCost","PoissonThermodynamics.tendsto_PhiTSP_div_sq"]]},{"from":"prob_form","to":"lem_7","witnesses":[["CoveringRoute.covCost","PoissonThermodynamics.lem_strong_concrete"],["CoveringRoute.covCost","ThermodynamicLimit.lem_strong_intensity_scaling"],["CoveringRoute.tspCost","PoissonThermodynamics.lem_strong_concrete"]]},{"from":"prob_form","to":"lem_8","witnesses":[["CoveringRoute.covCost","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.covCost","PoissonThermodynamics.intensity_increment_H"],["CoveringRoute.tspCost","PoissonThermodynamics.continuousOn_phiKappa"],["CoveringRoute.tspCost","PoissonThermodynamics.intensity_increment_H"]]},{"from":"prob_form","to":"lem_9","witnesses":[["CoveringRoute.covCost","ThermodynamicLimit.variable_radius_dilation"]]},{"from":"prob_form","to":"point_proc","witnesses":[["CoveringRoute.covCost","PointProcess.admissible_clampedCovCost"],["CoveringRoute.covCost","PointProcess.admissible_corridorSquareCost"],["CoveringRoute.covCost","PointProcess.measurable_covCost_vec"],["CoveringRoute.tspCost","PointProcess.admissible_clampedCovCost"],["CoveringRoute.tspCost","PointProcess.admissible_corridorSquareCost"]]},{"from":"prob_form","to":"prop_1","witnesses":[["CoveringRoute.covCost","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.covCost","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.covCost","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["CoveringRoute.covCost","PoissonThermodynamics.prop_sparse_tendsto_zero_unconditional"],["CoveringRoute.covCost","SparseAndStops.finite_sparse_sandwich"],["CoveringRoute.tspCost","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["CoveringRoute.tspCost","PoissonThermodynamics.prop_sparse_hump_unconditional"],["CoveringRoute.tspCost","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"prob_form","to":"prop_2","witnesses":[["CoveringRoute.covCost","AttainmentAndStaggered.covCost_staggered_upper_bound"],["CoveringRoute.covCost","PoissonThermodynamics.prop_dense_unconditional"],["CoveringRoute.tspCost","PoissonThermodynamics.prop_dense_unconditional"]]},{"from":"prob_form","to":"rem_1","witnesses":[["CoveringRoute.covCost","SparseAndStops.concaveOn_sampleNormCost"],["CoveringRoute.covCost","SparseAndStops.rem_stopcount_tendsto"],["CoveringRoute.covCost","SparseAndStops.rem_stopcount_zero_price"],["CoveringRoute.covCost","SparseAndStops.stopCount_diff_quotient_sandwich"],["CoveringRoute.covCost","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.covCost","UnconditionalTheorems.rem_stopcount_unconditional"],["CoveringRoute.tspCost","UnconditionalTheorems.concaveOn_phiKappa"],["CoveringRoute.tspCost","UnconditionalTheorems.rem_stopcount_unconditional"]]},{"from":"prob_form","to":"thm_1","witnesses":[["CoveringRoute.covCost","ThermodynamicLimit.thm_main"],["CoveringRoute.covCost","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.covCost","UnconditionalTheorems.thm_main_unconditional"],["CoveringRoute.tspCost","UnconditionalTheorems.thm_main_canonical_nonvacuous"],["CoveringRoute.tspCost","UnconditionalTheorems.thm_main_unconditional"]]},{"from":"prob_form","to":"thm_2","witnesses":[["CoveringRoute.covCost","NonUniform.exceptional_region_upper_bound"],["CoveringRoute.covCost","NonUniform.nonuniform_coupling_pointwise"],["CoveringRoute.covCost","NonUniform.thm_nonuniform"],["CoveringRoute.covCost","UnconditionalTheorems.poissonExp_nonuniform_L1_tendsto"],["CoveringRoute.covCost","UnconditionalTheorems.thm_nonuniform_canonical_nonvacuous"],["CoveringRoute.covCost","UnconditionalTheorems.thm_nonuniform_unconditional"],["CoveringRoute.tspCost","NonUniform.exceptional_region_upper_bound"],["CoveringRoute.tspCost","NonUniform.nonuniform_coupling_pointwise"]]},{"from":"prop_2","to":"prop_1","witnesses":[["AttainmentAndStaggered.covCost_staggered_upper_bound","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.csInf_fcost_eq_gExact","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.dense_pointwise_lower_bound","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.prop_dense","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.volume_diff_l1BallAt_le","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_expansion_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_hump_unconditional"],["DenseRegime.volume_l1BallAt","PoissonThermodynamics.prop_sparse_nonmonotone_unconditional"]]},{"from":"prop_2","to":"rem_2","witnesses":[["DenseRegime.volume_l1BallAt","DenseRegime.min_stops_square_lower_bound"],["DenseRegime.volume_l1BallAt","DenseRegime.rem_lexmin_factor_two"]]},{"from":"thm_1","to":"rem_1","witnesses":[["UnconditionalTheorems.thm_main_unconditional","UnconditionalTheorems.concaveOn_phiKappa"],["UnconditionalTheorems.thm_main_unconditional","UnconditionalTheorems.rem_stopcount_unconditional"]]}]},"modules":{"box_w":228,"box_h":66,"width":900,"height":1026,"nodes":[{"id":"RequestProject.SectionReview","short_title":"SectionReview","title":"RequestProject.SectionReview","role":"Seed algebra & scaling checks","tier":"seed","layer":0,"audited":15,"non_internal":24,"total":33,"loc":212,"imports":[],"x":336.0,"y":32},{"id":"RequestProject.CoveringRoute","short_title":"CoveringRoute","title":"RequestProject.CoveringRoute","role":"Core formulation, Lemmas 1\u20133 & 10","tier":"det","layer":1,"audited":68,"non_internal":128,"total":156,"loc":1582,"imports":["RequestProject.SectionReview"],"x":336.0,"y":160},{"id":"RequestProject.DenseRegime","short_title":"DenseRegime","title":"RequestProject.DenseRegime","role":"Dense G(\u03ba), diamond measure, Remark 2","tier":"det","layer":2,"audited":47,"non_internal":87,"total":143,"loc":1425,"imports":["RequestProject.CoveringRoute"],"x":470.0,"y":288},{"id":"RequestProject.SparseAndStops","short_title":"SparseAndStops","title":"RequestProject.SparseAndStops","role":"Sparse regime (Prop. 1) & Remark 1","tier":"det","layer":3,"audited":14,"non_internal":25,"total":40,"loc":620,"imports":["RequestProject.DenseRegime"],"x":202.0,"y":416},{"id":"RequestProject.ThermodynamicLimit","short_title":"ThermodynamicLimit","title":"RequestProject.ThermodynamicLimit","role":"Lemmas 4\u20139, 11 & conditional Thm. 1","tier":"prob","layer":3,"audited":26,"non_internal":50,"total":139,"loc":1616,"imports":["RequestProject.SparseAndStops"],"x":470.0,"y":416},{"id":"RequestProject.NonUniform","short_title":"NonUniform","title":"RequestProject.NonUniform","role":"Riemann pinch & conditional Thm. 2","tier":"prob","layer":2,"audited":9,"non_internal":10,"total":19,"loc":640,"imports":["RequestProject.ThermodynamicLimit"],"x":202.0,"y":288},{"id":"RequestProject.AttainmentAndStaggered","short_title":"AttainmentAndStaggered","title":"RequestProject.AttainmentAndStaggered","role":"Exact attainment, staggered tour, SLLN","tier":"det","layer":4,"audited":12,"non_internal":18,"total":71,"loc":1272,"imports":["RequestProject.NonUniform"],"x":202.0,"y":544},{"id":"RequestProject.CorridorFunctional","short_title":"CorridorFunctional","title":"RequestProject.CorridorFunctional","role":"Concrete corridor L^B (Lemma 5)","tier":"det","layer":4,"audited":44,"non_internal":121,"total":180,"loc":2060,"imports":["RequestProject.AttainmentAndStaggered"],"x":470.0,"y":544},{"id":"RequestProject.PointProcess","short_title":"PointProcess","title":"RequestProject.PointProcess","role":"Borel measurability & Poisson measures","tier":"prob","layer":5,"audited":84,"non_internal":173,"total":276,"loc":4098,"imports":["RequestProject.AttainmentAndStaggered","RequestProject.CorridorFunctional"],"x":336.0,"y":672},{"id":"RequestProject.PoissonThermodynamics","short_title":"PoissonThermodynamics","title":"RequestProject.PoissonThermodynamics","role":"Concrete limits, unconditional Props. 1\u20132","tier":"conc","layer":6,"audited":52,"non_internal":105,"total":218,"loc":3909,"imports":["RequestProject.PointProcess"],"x":336.0,"y":800},{"id":"RequestProject.UnconditionalTheorems","short_title":"UnconditionalTheorems","title":"RequestProject.UnconditionalTheorems","role":"Unconditional Thms. 1\u20132 & Remark 1","tier":"conc","layer":7,"audited":33,"non_internal":61,"total":167,"loc":4933,"imports":["RequestProject.PoissonThermodynamics"],"x":336.0,"y":928}],"reduced_edges":[{"from":"RequestProject.AttainmentAndStaggered","to":"RequestProject.PointProcess","weight":13},{"from":"RequestProject.CorridorFunctional","to":"RequestProject.PointProcess","weight":52},{"from":"RequestProject.CoveringRoute","to":"RequestProject.DenseRegime","weight":16},{"from":"RequestProject.CoveringRoute","to":"RequestProject.NonUniform","weight":10},{"from":"RequestProject.DenseRegime","to":"RequestProject.SparseAndStops","weight":4},{"from":"RequestProject.DenseRegime","to":"RequestProject.ThermodynamicLimit","weight":1},{"from":"RequestProject.NonUniform","to":"RequestProject.UnconditionalTheorems","weight":8},{"from":"RequestProject.PointProcess","to":"RequestProject.PoissonThermodynamics","weight":248},{"from":"RequestProject.PoissonThermodynamics","to":"RequestProject.UnconditionalTheorems","weight":21},{"from":"RequestProject.SectionReview","to":"RequestProject.CoveringRoute","weight":67},{"from":"RequestProject.SparseAndStops","to":"RequestProject.PoissonThermodynamics","weight":8},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.AttainmentAndStaggered","weight":1},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.CorridorFunctional","weight":21}],"all_edges":[{"from":"RequestProject.AttainmentAndStaggered","to":"RequestProject.PointProcess","weight":13},{"from":"RequestProject.AttainmentAndStaggered","to":"RequestProject.PoissonThermodynamics","weight":4},{"from":"RequestProject.CorridorFunctional","to":"RequestProject.PointProcess","weight":52},{"from":"RequestProject.CorridorFunctional","to":"RequestProject.PoissonThermodynamics","weight":26},{"from":"RequestProject.CorridorFunctional","to":"RequestProject.UnconditionalTheorems","weight":1},{"from":"RequestProject.CoveringRoute","to":"RequestProject.AttainmentAndStaggered","weight":36},{"from":"RequestProject.CoveringRoute","to":"RequestProject.CorridorFunctional","weight":101},{"from":"RequestProject.CoveringRoute","to":"RequestProject.DenseRegime","weight":16},{"from":"RequestProject.CoveringRoute","to":"RequestProject.NonUniform","weight":10},{"from":"RequestProject.CoveringRoute","to":"RequestProject.PointProcess","weight":105},{"from":"RequestProject.CoveringRoute","to":"RequestProject.PoissonThermodynamics","weight":100},{"from":"RequestProject.CoveringRoute","to":"RequestProject.SparseAndStops","weight":51},{"from":"RequestProject.CoveringRoute","to":"RequestProject.ThermodynamicLimit","weight":55},{"from":"RequestProject.CoveringRoute","to":"RequestProject.UnconditionalTheorems","weight":52},{"from":"RequestProject.DenseRegime","to":"RequestProject.AttainmentAndStaggered","weight":1},{"from":"RequestProject.DenseRegime","to":"RequestProject.PointProcess","weight":1},{"from":"RequestProject.DenseRegime","to":"RequestProject.PoissonThermodynamics","weight":27},{"from":"RequestProject.DenseRegime","to":"RequestProject.SparseAndStops","weight":4},{"from":"RequestProject.DenseRegime","to":"RequestProject.ThermodynamicLimit","weight":1},{"from":"RequestProject.NonUniform","to":"RequestProject.UnconditionalTheorems","weight":8},{"from":"RequestProject.PointProcess","to":"RequestProject.PoissonThermodynamics","weight":248},{"from":"RequestProject.PointProcess","to":"RequestProject.UnconditionalTheorems","weight":229},{"from":"RequestProject.PoissonThermodynamics","to":"RequestProject.UnconditionalTheorems","weight":21},{"from":"RequestProject.SectionReview","to":"RequestProject.AttainmentAndStaggered","weight":14},{"from":"RequestProject.SectionReview","to":"RequestProject.CorridorFunctional","weight":38},{"from":"RequestProject.SectionReview","to":"RequestProject.CoveringRoute","weight":67},{"from":"RequestProject.SectionReview","to":"RequestProject.DenseRegime","weight":40},{"from":"RequestProject.SectionReview","to":"RequestProject.PointProcess","weight":32},{"from":"RequestProject.SectionReview","to":"RequestProject.PoissonThermodynamics","weight":20},{"from":"RequestProject.SectionReview","to":"RequestProject.SparseAndStops","weight":12},{"from":"RequestProject.SectionReview","to":"RequestProject.ThermodynamicLimit","weight":7},{"from":"RequestProject.SectionReview","to":"RequestProject.UnconditionalTheorems","weight":1},{"from":"RequestProject.SparseAndStops","to":"RequestProject.PoissonThermodynamics","weight":8},{"from":"RequestProject.SparseAndStops","to":"RequestProject.UnconditionalTheorems","weight":7},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.AttainmentAndStaggered","weight":1},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.CorridorFunctional","weight":21},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.PointProcess","weight":16},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.PoissonThermodynamics","weight":44},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.UnconditionalTheorems","weight":23}],"import_edges":[{"from":"RequestProject.AttainmentAndStaggered","to":"RequestProject.CorridorFunctional"},{"from":"RequestProject.AttainmentAndStaggered","to":"RequestProject.PointProcess"},{"from":"RequestProject.CorridorFunctional","to":"RequestProject.PointProcess"},{"from":"RequestProject.CoveringRoute","to":"RequestProject.DenseRegime"},{"from":"RequestProject.DenseRegime","to":"RequestProject.SparseAndStops"},{"from":"RequestProject.NonUniform","to":"RequestProject.AttainmentAndStaggered"},{"from":"RequestProject.PointProcess","to":"RequestProject.PoissonThermodynamics"},{"from":"RequestProject.PoissonThermodynamics","to":"RequestProject.UnconditionalTheorems"},{"from":"RequestProject.SectionReview","to":"RequestProject.CoveringRoute"},{"from":"RequestProject.SparseAndStops","to":"RequestProject.ThermodynamicLimit"},{"from":"RequestProject.ThermodynamicLimit","to":"RequestProject.NonUniform"}]}};
+
+const state = {
+  view: "paper",
+  edgeMode: "reduced",
+  selected: null,
+  search: "",
+  activeCats: new Set(Object.keys(GRAPH_DATA.categories)),
+  theme: "light",
+  panX: 0,
+  panY: 0,
+  scale: 1,
+};
+
+const svg = document.getElementById("graph");
+const viewport = document.getElementById("viewport");
+const canvasWrap = document.getElementById("canvasWrap");
+const edgeModeEl = document.getElementById("edgeMode");
+const filterBar = document.getElementById("filterBar");
+const inspector = document.getElementById("inspector");
+const searchEl = document.getElementById("search");
+
+function getCurrentGraph() {
+  return state.view === "paper" ? GRAPH_DATA.paper : GRAPH_DATA.modules;
+}
+
+function getCurrentEdges() {
+  const g = getCurrentGraph();
+  if (state.view === "paper") {
+    return state.edgeMode === "reduced" ? g.reduced_edges : g.all_edges;
+  } else {
+    if (state.edgeMode === "reduced") return g.reduced_edges;
+    if (state.edgeMode === "all") return g.all_edges;
+    return g.import_edges;
+  }
+}
+
+function computeAncDesc(nodeId, edges) {
+  const anc = new Set();
+  const desc = new Set();
+  const q1 = [nodeId];
+  while (q1.length) {
+    const cur = q1.shift();
+    for (const e of edges) {
+      if (e.to === cur && !anc.has(e.from)) {
+        anc.add(e.from);
+        q1.push(e.from);
+      }
+    }
+  }
+  const q2 = [nodeId];
+  while (q2.length) {
+    const cur = q2.shift();
+    for (const e of edges) {
+      if (e.from === cur && !desc.has(e.to)) {
+        desc.add(e.to);
+        q2.push(e.to);
+      }
+    }
+  }
+  return { anc, desc };
+}
+
+function populateEdgeModes() {
+  edgeModeEl.innerHTML = "";
+  const opts = state.view === "paper"
+    ? [
+        ["reduced", "Transitive Reduction (" + GRAPH_DATA.paper.reduced_edges.length + " edges)"],
+        ["all", "All Kernel Reachability (" + GRAPH_DATA.paper.all_edges.length + " edges)"],
+      ]
+    : [
+        ["reduced", "Kernel Refs — Reduced (" + GRAPH_DATA.modules.reduced_edges.length + " edges)"],
+        ["all", "Kernel Refs — All Weighted (" + GRAPH_DATA.modules.all_edges.length + " edges)"],
+        ["imports", "Lean import Chain (" + GRAPH_DATA.modules.import_edges.length + " edges)"],
+      ];
+  for (const [val, lbl] of opts) {
+    const o = document.createElement("option");
+    o.value = val;
+    o.textContent = lbl;
+    edgeModeEl.appendChild(o);
+  }
+  if (![...edgeModeEl.options].some(o => o.value === state.edgeMode)) {
+    state.edgeMode = "reduced";
+  }
+  edgeModeEl.value = state.edgeMode;
+}
+
+function renderFilterBar() {
+  filterBar.innerHTML = "";
+  if (state.view === "paper") {
+    const label = document.createElement("span");
+    label.style.color = "var(--subtle)";
+    label.style.fontWeight = "600";
+    label.textContent = "Categories:";
+    filterBar.appendChild(label);
+    for (const [cid, cat] of Object.entries(GRAPH_DATA.categories)) {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (state.activeCats.has(cid) ? " active" : "");
+      chip.innerHTML = `<span class="dot" style="background:${cat.stroke}"></span>${cat.label}`;
+      chip.onclick = () => {
+        if (state.activeCats.has(cid)) {
+          if (state.activeCats.size > 1) state.activeCats.delete(cid);
+        } else {
+          state.activeCats.add(cid);
+        }
+        renderFilterBar();
+        renderGraph();
+      };
+      filterBar.appendChild(chip);
+    }
+  } else {
+    const note = document.createElement("span");
+    note.style.color = "var(--muted)";
+    note.textContent = "Note: Source files form a linear import chain; Kernel Refs mode shows actual cross-module constant dependencies extracted from Lean v4.28.0.";
+    filterBar.appendChild(note);
+  }
+}
+
+function matchesSearch(node) {
+  const q = state.search.trim().toLowerCase();
+  if (!q) return true;
+  if (node.title.toLowerCase().includes(q) || node.short_title.toLowerCase().includes(q)) return true;
+  if (node.summary && node.summary.toLowerCase().includes(q)) return true;
+  if (node.section && node.section.toLowerCase().includes(q)) return true;
+  if (node.decls && node.decls.some(d => d.toLowerCase().includes(q))) return true;
+  return false;
+}
+
+function nodePalette(node) {
+  const dark = state.theme === "dark";
+  if (state.view === "paper") {
+    const c = GRAPH_DATA.categories[node.category];
+    return {
+      fill: dark ? c.dark_fill : c.fill,
+      stroke: dark ? c.dark_stroke : c.stroke,
+      text: dark ? c.dark_text : c.text,
+      sub: dark ? c.dark_stroke : c.badge,
+    };
+  }
+  const map = {
+    seed: { fill: dark ? "#1e293b" : "#f8fafc", stroke: dark ? "#94a3b8" : "#64748b", text: dark ? "#f8fafc" : "#0f172a" },
+    det: { fill: dark ? "#172554" : "#eff6ff", stroke: dark ? "#60a5fa" : "#2563eb", text: dark ? "#dbeafe" : "#172554" },
+    prob: { fill: dark ? "#1e1b4b" : "#eef2ff", stroke: dark ? "#818cf8" : "#4f46e5", text: dark ? "#e0e7ff" : "#1e1b4b" },
+    conc: { fill: dark ? "#064e3b" : "#ecfdf5", stroke: dark ? "#34d399" : "#059669", text: dark ? "#d1fae5" : "#064e3b" },
+  };
+  const p = map[node.tier];
+  return { ...p, sub: p.stroke };
+}
+
+function renderGraph() {
+  const g = getCurrentGraph();
+  const edges = getCurrentEdges();
+  const nodesById = Object.fromEntries(g.nodes.map(n => [n.id, n]));
+  const { anc, desc } = state.selected && nodesById[state.selected]
+    ? computeAncDesc(state.selected, edges)
+    : { anc: new Set(), desc: new Set() };
+
+  const hasSearch = state.search.trim().length > 0;
+  const visibleNodeIds = new Set(g.nodes.filter(n => {
+    if (state.view === "paper" && !state.activeCats.has(n.category)) return false;
+    return true;
+  }).map(n => n.id));
+
+  let htmlStr = "";
+  const bw = g.box_w, bh = g.box_h;
+
+  // Edges
+  edges.forEach((e, idx) => {
+    if (!visibleNodeIds.has(e.from) || !visibleNodeIds.has(e.to)) return;
+    const u = nodesById[e.from];
+    const v = nodesById[e.to];
+    const sx = u.x + bw / 2, sy = u.y + bh;
+    const tx = v.x + bw / 2, ty = v.y - 2;
+    const dy = (ty - sy) * 0.46;
+    const span = (v.layer || 0) - (u.layer || 0);
+    let c1x = sx, c1y = sy + dy, c2x = tx, c2y = ty - dy;
+    let t = 0.5;
+    if (span > 1 && state.edgeMode !== "all") {
+      const side = (sx + tx) * 0.5 <= g.width * 0.5 ? -1 : 1;
+      const bow = side * (95 + 28 * (span - 2) + (idx % 3) * 38);
+      c1x = sx + bow;
+      c2x = tx + bow;
+      t = (idx % 2 === 0) ? 0.34 : 0.66;
+    }
+    const d = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tx} ${ty}`;
+
+    let stroke = "var(--edge)";
+    let marker = "url(#arr-def)";
+    let opacity = state.edgeMode === "all" ? 0.38 : 0.85;
+    let sw = e.weight ? Math.min(3.2, 1.3 + e.weight / 90) : 1.7;
+
+    if (state.selected && nodesById[state.selected]) {
+      const isUp = (e.to === state.selected || anc.has(e.to)) && (anc.has(e.from) || e.from === state.selected);
+      const isDown = (e.from === state.selected || desc.has(e.from)) && (desc.has(e.to) || e.to === state.selected);
+      if (isUp && (anc.has(e.from) || e.from === state.selected) && (e.to === state.selected || anc.has(e.to))) {
+        stroke = "var(--up)";
+        marker = "url(#arr-up)";
+        opacity = 0.95;
+        sw = Math.max(sw, 2.2);
+      } else if (isDown) {
+        stroke = "var(--down)";
+        marker = "url(#arr-down)";
+        opacity = 0.95;
+        sw = Math.max(sw, 2.2);
+      } else {
+        opacity = 0.1;
+      }
+    }
+
+    htmlStr += `<path class="edge-path" d="${d}" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}" marker-end="${marker}"/>`;
+    if (e.weight && (state.edgeMode !== "all" || opacity > 0.5)) {
+      const mt = 1 - t;
+      const mx = mt*mt*mt*sx + 3*mt*mt*t*c1x + 3*mt*t*t*c2x + t*t*t*tx;
+      const my = mt*mt*mt*sy + 3*mt*mt*t*c1y + 3*mt*t*t*c2y + t*t*t*ty;
+      htmlStr += `<g opacity="${opacity}"><rect x="${mx - 22}" y="${my - 9}" width="44" height="17" rx="8.5" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/><text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--muted)">${e.weight}</text></g>`;
+    }
+  });
+
+  // Nodes
+  for (const n of g.nodes) {
+    if (!visibleNodeIds.has(n.id)) continue;
+    const pal = nodePalette(n);
+    let opacity = 1.0;
+    let stroke = pal.stroke;
+    let sw = 1.8;
+
+    if (state.selected && nodesById[state.selected]) {
+      if (n.id === state.selected) {
+        stroke = "var(--sel)";
+        sw = 3.2;
+      } else if (anc.has(n.id)) {
+        stroke = "var(--up)";
+        sw = 2.6;
+      } else if (desc.has(n.id)) {
+        stroke = "var(--down)";
+        sw = 2.6;
+      } else {
+        opacity = 0.22;
+      }
+    }
+    if (hasSearch) {
+      if (matchesSearch(n)) {
+        sw = Math.max(sw, 2.8);
+      } else {
+        opacity = Math.min(opacity, 0.2);
+      }
+    }
+
+    const cx = n.x + bw / 2;
+    const sub = state.view === "paper"
+      ? `${n.section} · ${n.decls.length} decls`
+      : `${n.audited} audited · ${n.loc} LOC`;
+    const sub2 = state.view === "modules" ? `<text x="${cx}" y="${n.y + 54}" text-anchor="middle" font-size="9.5" fill="var(--subtle)">${n.role}</text>` : "";
+
+    htmlStr += `
+      <g class="node-group" data-id="${n.id}" opacity="${opacity}">
+        <rect x="${n.x}" y="${n.y}" width="${bw}" height="${bh}" rx="9" ry="9" fill="${pal.fill}" stroke="${stroke}" stroke-width="${sw}"/>
+        <text x="${cx}" y="${n.y + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${pal.text}">${n.short_title}</text>
+        <text x="${cx}" y="${n.y + 41}" text-anchor="middle" font-size="10.5" fill="${pal.sub}">${sub}</text>
+        ${sub2}
+      </g>`;
+  }
+
+  viewport.innerHTML = htmlStr;
+  for (const el of viewport.querySelectorAll(".node-group")) {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const nid = el.getAttribute("data-id");
+      state.selected = state.selected === nid ? null : nid;
+      renderGraph();
+      renderInspector();
+    });
+  }
+  applyTransform();
+}
+
+function renderInspector() {
+  const g = getCurrentGraph();
+  const edges = getCurrentEdges();
+  const nodesById = Object.fromEntries(g.nodes.map(n => [n.id, n]));
+  const n = state.selected ? nodesById[state.selected] : null;
+
+  if (!n) {
+    if (state.view === "paper") {
+      inspector.innerHTML = `
+        <div>
+          <span class="badge">Paper-Result View</span>
+          <h2 class="insp-title">Select a manuscript result</h2>
+          <p class="insp-desc">Click any node in the graph to inspect its direct kernel prerequisites, direct dependents, witness Lean declaration pairs, and mapped Lean declarations.</p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-val">20</div><div class="stat-lbl">Manuscript Nodes</div></div>
+          <div class="stat-card"><div class="stat-val">${g.reduced_edges.length} / ${g.all_edges.length}</div><div class="stat-lbl">Reduced / All Edges</div></div>
+          <div class="stat-card"><div class="stat-val">404</div><div class="stat-lbl">Audited Theorems</div></div>
+          <div class="stat-card"><div class="stat-val">0</div><div class="stat-lbl">sorry / Custom Axioms</div></div>
+        </div>
+      `;
+    } else {
+      inspector.innerHTML = `
+        <div>
+          <span class="badge">Module View</span>
+          <h2 class="insp-title">Select a Lean module</h2>
+          <p class="insp-desc">Click any module node to inspect its audited theorem count, total kernel constants, line count, direct imports, and incoming/outgoing cross-module constant references.</p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-val">11</div><div class="stat-lbl">Proof Modules</div></div>
+          <div class="stat-card"><div class="stat-val">1,442</div><div class="stat-lbl">Total Constants</div></div>
+          <div class="stat-card"><div class="stat-val">802</div><div class="stat-lbl">Non-Internal Consts</div></div>
+          <div class="stat-card"><div class="stat-val">${g.all_edges.length}</div><div class="stat-lbl">Weighted Kernel Edges</div></div>
+        </div>
+      `;
+    }
+    return;
+  }
+
+  const inEdges = edges.filter(e => e.to === n.id);
+  const outEdges = edges.filter(e => e.from === n.id);
+
+  function relListHtml(list, dir) {
+    if (!list.length) return `<div class="insp-sub">None</div>`;
+    return `<div class="rel-list">` + list.map(e => {
+      const otherId = dir === "in" ? e.from : e.to;
+      const other = nodesById[otherId];
+      let extra = "";
+      if (e.witnesses && e.witnesses.length) {
+        const w = e.witnesses[0];
+        extra = `<div class="witness">${w[0]} &rarr; ${w[1]}${e.witnesses.length > 1 ? ` (+${e.witnesses.length - 1} pairs)` : ""}</div>`;
+      } else if (e.weight) {
+        extra = `<div class="witness">${e.weight} direct constant reference(s)</div>`;
+      }
+      return `<div class="rel-item"><a class="rel-link" data-jump="${otherId}">${other.short_title}</a>${extra}</div>`;
+    }).join("") + `</div>`;
+  }
+
+  let bodyExtra = "";
+  if (state.view === "paper") {
+    const cat = GRAPH_DATA.categories[n.category];
+    bodyExtra = `
+      <div>
+        <span class="badge" style="border-color:${cat.stroke};color:${cat.badge}">${cat.label} · ${n.section}</span>
+        <h2 class="insp-title">${n.title}</h2>
+        <p class="insp-desc">${n.summary}</p>
+      </div>
+      <div>
+        <h3 class="section-hdr">Direct Prerequisites (${inEdges.length})</h3>
+        ${relListHtml(inEdges, "in")}
+      </div>
+      <div>
+        <h3 class="section-hdr">Direct Dependents (${outEdges.length})</h3>
+        ${relListHtml(outEdges, "out")}
+      </div>
+      <div>
+        <h3 class="section-hdr">Mapped Lean Declarations (${n.decls.length})</h3>
+        <div class="decl-list">${n.decls.map(d => `<div class="decl-item">${d}</div>`).join("")}</div>
+      </div>
+    `;
+  } else {
+    bodyExtra = `
+      <div>
+        <span class="badge">RequestProject.${n.short_title}</span>
+        <h2 class="insp-title">${n.short_title}</h2>
+        <p class="insp-desc">${n.role}</p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-val">${n.audited}</div><div class="stat-lbl">Audited Lemmas/Thms</div></div>
+        <div class="stat-card"><div class="stat-val">${n.non_internal} / ${n.total}</div><div class="stat-lbl">Public / Total Consts</div></div>
+        <div class="stat-card"><div class="stat-val">${n.loc}</div><div class="stat-lbl">Lines of Lean</div></div>
+        <div class="stat-card"><div class="stat-val">${n.imports.length}</div><div class="stat-lbl">Direct RP Imports</div></div>
+      </div>
+      <div>
+        <h3 class="section-hdr">Incoming Dependencies (${inEdges.length})</h3>
+        ${relListHtml(inEdges, "in")}
+      </div>
+      <div>
+        <h3 class="section-hdr">Outgoing Dependents (${outEdges.length})</h3>
+        ${relListHtml(outEdges, "out")}
+      </div>
+      <div>
+        <h3 class="section-hdr">Direct Imports</h3>
+        <div class="decl-list">${n.imports.length ? n.imports.map(i => `<div class="decl-item">${i}</div>`).join("") : '<div class="insp-sub">None (seed module)</div>'}</div>
+      </div>
+    `;
+  }
+
+  inspector.innerHTML = bodyExtra;
+  for (const lnk of inspector.querySelectorAll(".rel-link")) {
+    lnk.addEventListener("click", () => {
+      state.selected = lnk.getAttribute("data-jump");
+      renderGraph();
+      renderInspector();
+    });
+  }
+}
+
+function applyTransform() {
+  viewport.setAttribute("transform", `translate(${state.panX},${state.panY}) scale(${state.scale})`);
+}
+
+function fitGraph() {
+  const g = getCurrentGraph();
+  const rect = canvasWrap.getBoundingClientRect();
+  const pad = 36;
+  const sx = (rect.width - pad * 2) / g.width;
+  const sy = (rect.height - pad * 2) / g.height;
+  state.scale = Math.max(0.25, Math.min(1.25, Math.min(sx, sy)));
+  state.panX = (rect.width - g.width * state.scale) / 2;
+  state.panY = (rect.height - g.height * state.scale) / 2;
+  applyTransform();
+}
+
+// Pan & zoom interactions
+let dragging = false, startX = 0, startY = 0;
+canvasWrap.addEventListener("mousedown", (e) => {
+  dragging = true;
+  startX = e.clientX - state.panX;
+  startY = e.clientY - state.panY;
+});
+window.addEventListener("mousemove", (e) => {
+  if (!dragging) return;
+  state.panX = e.clientX - startX;
+  state.panY = e.clientY - startY;
+  applyTransform();
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+canvasWrap.addEventListener("click", () => {
+  if (state.selected) {
+    state.selected = null;
+    renderGraph();
+    renderInspector();
+  }
+});
+canvasWrap.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const rect = canvasWrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const newScale = Math.max(0.2, Math.min(2.8, state.scale * factor));
+  state.panX = mx - (mx - state.panX) * (newScale / state.scale);
+  state.panY = my - (my - state.panY) * (newScale / state.scale);
+  state.scale = newScale;
+  applyTransform();
+}, { passive: false });
+
+document.getElementById("zoomIn").onclick = () => { state.scale = Math.min(2.8, state.scale * 1.18); applyTransform(); };
+document.getElementById("zoomOut").onclick = () => { state.scale = Math.max(0.2, state.scale * 0.85); applyTransform(); };
+document.getElementById("zoomFit").onclick = fitGraph;
+document.getElementById("clearSel").onclick = () => { state.selected = null; renderGraph(); renderInspector(); };
+document.getElementById("themeBtn").onclick = (e) => {
+  state.theme = state.theme === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", state.theme);
+  e.target.textContent = state.theme === "light" ? "Dark Mode" : "Light Mode";
+  renderGraph();
+};
+document.getElementById("downloadSvg").onclick = () => {
+  const clone = svg.cloneNode(true);
+  const blob = new Blob([clone.outerHTML], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = state.view === "paper" ? "paper-dependency-graph.svg" : "module-dependency-graph.svg";
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    state.view = tab.getAttribute("data-view");
+    state.selected = null;
+    state.edgeMode = "reduced";
+    populateEdgeModes();
+    renderFilterBar();
+    renderGraph();
+    renderInspector();
+    fitGraph();
+  };
+}
+
+edgeModeEl.onchange = () => {
+  state.edgeMode = edgeModeEl.value;
+  renderGraph();
+  renderInspector();
+};
+
+searchEl.oninput = () => {
+  state.search = searchEl.value;
+  renderGraph();
+};
+
+populateEdgeModes();
+renderFilterBar();
+renderGraph();
+renderInspector();
+fitGraph();
+window.addEventListener("resize", fitGraph);
+</script>
+</body>
+</html>

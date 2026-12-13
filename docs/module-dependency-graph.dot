@@ -1,0 +1,35 @@
+digraph ModuleDependencyGraph {
+  rankdir=TB;
+  bgcolor="white";
+  pad="0.35";
+  nodesep="0.50";
+  ranksep="0.70";
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, margin="0.16,0.09"];
+  edge [color="#475569", fontname="Helvetica", fontsize=9, fontcolor="#334155", penwidth=1.4, arrowsize=0.75];
+
+  SectionReview [label="SectionReview\n(15 audited · 212 LOC)", fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a"];
+  CoveringRoute [label="CoveringRoute\n(68 audited · 1582 LOC)", fillcolor="#eff6ff", color="#2563eb", fontcolor="#172554"];
+  DenseRegime [label="DenseRegime\n(47 audited · 1425 LOC)", fillcolor="#eff6ff", color="#2563eb", fontcolor="#172554"];
+  SparseAndStops [label="SparseAndStops\n(14 audited · 620 LOC)", fillcolor="#eff6ff", color="#2563eb", fontcolor="#172554"];
+  ThermodynamicLimit [label="ThermodynamicLimit\n(26 audited · 1616 LOC)", fillcolor="#eef2ff", color="#4f46e5", fontcolor="#1e1b4b"];
+  NonUniform [label="NonUniform\n(9 audited · 640 LOC)", fillcolor="#eef2ff", color="#4f46e5", fontcolor="#1e1b4b"];
+  AttainmentAndStaggered [label="AttainmentAndStaggered\n(12 audited · 1272 LOC)", fillcolor="#eff6ff", color="#2563eb", fontcolor="#172554"];
+  CorridorFunctional [label="CorridorFunctional\n(44 audited · 2060 LOC)", fillcolor="#eff6ff", color="#2563eb", fontcolor="#172554"];
+  PointProcess [label="PointProcess\n(84 audited · 4098 LOC)", fillcolor="#eef2ff", color="#4f46e5", fontcolor="#1e1b4b"];
+  PoissonThermodynamics [label="PoissonThermodynamics\n(52 audited · 3909 LOC)", fillcolor="#ecfdf5", color="#059669", fontcolor="#064e3b"];
+  UnconditionalTheorems [label="UnconditionalTheorems\n(33 audited · 4933 LOC)", fillcolor="#ecfdf5", color="#059669", fontcolor="#064e3b"];
+
+  AttainmentAndStaggered -> PointProcess [label=" 13"];
+  CorridorFunctional -> PointProcess [label=" 52"];
+  CoveringRoute -> DenseRegime [label=" 16"];
+  CoveringRoute -> NonUniform [label=" 10"];
+  DenseRegime -> SparseAndStops [label=" 4"];
+  DenseRegime -> ThermodynamicLimit [label=" 1"];
+  NonUniform -> UnconditionalTheorems [label=" 8"];
+  PointProcess -> PoissonThermodynamics [label=" 248"];
+  PoissonThermodynamics -> UnconditionalTheorems [label=" 21"];
+  SectionReview -> CoveringRoute [label=" 67"];
+  SparseAndStops -> PoissonThermodynamics [label=" 8"];
+  ThermodynamicLimit -> AttainmentAndStaggered [label=" 1"];
+  ThermodynamicLimit -> CorridorFunctional [label=" 21"];
+}

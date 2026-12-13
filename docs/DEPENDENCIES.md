@@ -33,3 +33,16 @@ python3 scripts/verify-public-text.py
 for `v4.28.0`. Without it, `lake build` compiles Mathlib from source.
 The Lean verification requires no simulation data, manuscript graphics, Overleaf
 files, OSM credentials, or external datasets.
+
+## Internal module and theorem dependency graphs
+
+For kernel-extracted dependency graphs across the 11 proof modules and 20
+manuscript results, see [`docs/DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) and
+the interactive explorer [`docs/dependency-graph.html`](dependency-graph.html).
+To regenerate them after building `RequestProject`:
+
+```sh
+lake env lean scripts/extract_deps.lean
+python3 scripts/build_dep_graph.py
+```
+
