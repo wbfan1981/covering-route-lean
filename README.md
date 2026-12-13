@@ -73,6 +73,14 @@ Kernel-verified dependency graphs at both the **manuscript-result** level (20 no
 - [docs/dependency-graph.html](docs/dependency-graph.html): self-contained offline interactive graph explorer with upstream/downstream highlighting and declaration search.
 - Static vector and Graphviz sources: [docs/paper-dependency-graph.svg](docs/paper-dependency-graph.svg), [docs/paper-dependency-graph.dot](docs/paper-dependency-graph.dot), [docs/module-dependency-graph.svg](docs/module-dependency-graph.svg), [docs/module-dependency-graph.dot](docs/module-dependency-graph.dot), and raw kernel data in [docs/dependency-data.json](docs/dependency-data.json).
 
+### Manuscript-result dependency graph (20 nodes, 27 reduced edges)
+
+![Paper-result dependency graph](docs/paper-dependency-graph.svg)
+
+### Module dependency graph (11 proof modules, 13 reduced edges)
+
+![Module dependency graph](docs/module-dependency-graph.svg)
+
 To regenerate all dependency graphs from a compiled build:
 
 ```sh
