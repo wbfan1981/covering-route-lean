@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization artifact, please cite it."
+title: "Lean 4 Formalization for Asymptotic Estimation for Planar Covering Route Distance"
+type: software
+authors:
+  - family-names: Fan
+    given-names: Wenbo
+license: Apache-2.0
+repository-code: "https://github.com/wbfan1981/covering-route-lean"
+notes: |
+  Includes the original 15-declaration SectionReview module (prepared with
+  Aristotle, https://aristotle.harmonic.fun) and ten expansion modules
+  formalizing 404 proved lemma and theorem declarations across the deterministic,
+  geometric, measure-theoretic, variational, and probabilistic results of the
+  manuscript under Lean v4.28.0 / Mathlib v4.28.0.
+  Release scope and licensing are described in PROVENANCE.md, VALIDATION.md,
+  NOTICE.md, and LICENSE.
